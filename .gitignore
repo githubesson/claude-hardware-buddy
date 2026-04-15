@@ -1,0 +1,23 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch/
+*.pyc
+
+# Patched Claude copies (can be hundreds of MB)
+claude-patched/
+claude-patched-*/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/

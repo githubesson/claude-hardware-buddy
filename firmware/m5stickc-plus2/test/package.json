@@ -1,0 +1,14 @@
+{
+  "name": "buddy-test-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Drives the M5StickC Plus2 buddy firmware over USB to exercise the JSON protocol.",
+  "scripts": {
+    "start": "node host.mjs"
+  },
+  "dependencies": {
+    "serialport": "^12.0.0",
+    "@serialport/parser-readline": "^12.0.0"
+  }
+}

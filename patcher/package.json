@@ -1,0 +1,23 @@
+{
+  "name": "claude-hardware-buddy-patcher",
+  "version": "1.0.0",
+  "description": "Interactive CLI that patches a local copy of Claude Desktop to unlock the hidden Hardware Buddy menu.",
+  "type": "module",
+  "main": "patch.mjs",
+  "bin": {
+    "claude-hardware-buddy-patch": "./patch.mjs"
+  },
+  "scripts": {
+    "start": "node patch.mjs",
+    "patch": "node patch.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@electron/asar":  "^4.0.0",
+    "@electron/fuses": "^1.8.0"
+  },
+  "license": "MIT",
+  "os": ["win32"]
+}
