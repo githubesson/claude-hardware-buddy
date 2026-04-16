@@ -20,8 +20,10 @@ talk to a physical device from it. Includes:
   that pairs over Bluetooth LE, displays a Tamagotchi-style pet, and
   physically approves/denies tool-use requests from Claude via button press.
 
-> **Status:** works on Windows against Claude Desktop 1.2581.0.0. Expect to
-> re-run the patcher after Claude auto-updates.
+> **Status:** tested against Claude Desktop 1.2581.0.0 and 1.2773.0.0 on
+> Windows. The patcher's regex survives minifier variable renames, but a
+> deeper bundle refactor will break it — open an issue with your Claude
+> version when that happens.
 
 ## What you'll get
 

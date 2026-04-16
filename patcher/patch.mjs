@@ -175,7 +175,24 @@ async function flipFuse(exe) {
 }
 
 // ---- step 4: patch the asar ----------------------------------------------
-const GATE_FLAG_ID = '2358734848';     // hardwareBuddyEnabled GrowthBook id
+//
+// There are (currently) two gate functions in the bundle — both need to
+// return true for full functionality:
+//
+//   Gate A  (menu visibility, original):
+//     const $2i="2358734848",Jwr=()=>Wr($2i);
+//     → const $2i="2358734848",Jwr=()=>!0;
+//
+//   Gate B  (auto-reconnect after disconnect, new in Claude 1.2773+):
+//     const e2i=()=>Br("hardwareBuddyEnabled");
+//     → const e2i=()=>!0;
+//
+// Gate A alone unlocks the menu. Gate B unpatched means the device
+// won't auto-reconnect after a BLE drop — functional but annoying.
+// We patch both when found.
+
+const GATE_FLAG_ID = '2358734848';          // hardwareBuddyEnabled GrowthBook id
+const IDENT = '[\\w$]+';                    // minifier may use $ in names
 
 async function patchAsar(asarPath) {
     const tmp = path.join(os.tmpdir(), `claude-asar-${Date.now()}`);
@@ -189,24 +206,48 @@ async function patchAsar(asarPath) {
             `changed. Please open an issue with your Claude version.`
         );
     }
-    const src = await fsp.readFile(indexJs, 'utf8');
+    let src = await fsp.readFile(indexJs, 'utf8');
+    const original = src;
 
-    // Minifier-stable regex: matches any variable names, just pins the gate
-    // flag id and the shape `const X="<id>",Y=()=>Z(X);`
-    const re = new RegExp(
-        `const (\\w+)="${GATE_FLAG_ID}"\\s*,\\s*(\\w+)\\s*=\\s*\\(\\)\\s*=>\\s*\\w+\\(\\1\\)\\s*;`
+    // --- Gate A: numeric-flag variant (menu) -----------------------------
+    const reA = new RegExp(
+        `const (${IDENT})="${GATE_FLAG_ID}"\\s*,\\s*(${IDENT})\\s*=\\s*\\(\\)\\s*=>\\s*${IDENT}\\(\\1\\)\\s*;`
     );
-    const m = src.match(re);
-    if (!m) {
-        // Check if it's already been patched (idempotent rerun).
-        const alreadyRe = new RegExp(
-            `"${GATE_FLAG_ID}"\\s*,\\s*\\w+\\s*=\\s*\\(\\)\\s*=>\\s*!0`
-        );
-        if (alreadyRe.test(src)) {
-            ok('already patched (idempotent) — nothing to do');
-            await fsp.rm(tmp, { recursive: true, force: true });
-            return;
-        }
+    const alreadyA = new RegExp(
+        `"${GATE_FLAG_ID}"\\s*,\\s*${IDENT}\\s*=\\s*\\(\\)\\s*=>\\s*!0`
+    );
+    let gateAdone = false;
+    const mA = src.match(reA);
+    if (mA) {
+        log(`  gate A: ${dim(mA[0].length > 64 ? mA[0].slice(0, 61) + '...' : mA[0])}`);
+        src = src.replace(reA, `const $1="${GATE_FLAG_ID}",$2=()=>!0;`);
+        gateAdone = true;
+    } else if (alreadyA.test(src)) {
+        log('  gate A already patched');
+        gateAdone = true;
+    }
+
+    // --- Gate B: string-based variant (reconnect), 1.2773+ --------------
+    const reB = new RegExp(
+        `const (${IDENT})\\s*=\\s*\\(\\)\\s*=>\\s*${IDENT}\\("hardwareBuddyEnabled"\\)\\s*;`
+    );
+    const alreadyB = /const [\w$]+\s*=\s*\(\)\s*=>\s*!0\s*;\s*function [\w$]+\(t\)\{[\w$]+\("hardwareBuddyEnabled"/;
+    let gateBdone = false;
+    const mB = src.match(reB);
+    if (mB) {
+        log(`  gate B: ${dim(mB[0].length > 64 ? mB[0].slice(0, 61) + '...' : mB[0])}`);
+        src = src.replace(reB, `const $1=()=>!0;`);
+        gateBdone = true;
+    } else if (alreadyB.test(src)) {
+        log('  gate B already patched');
+        gateBdone = true;
+    } else {
+        // Gate B didn't exist in versions < 1.2773. Its absence is fine.
+        log('  gate B: not present (older Claude version) — ok');
+        gateBdone = true;
+    }
+
+    if (!gateAdone) {
         throw new Error(
             `Gate-flag pattern not found in .vite/build/index.js.\n` +
             `Claude Desktop was likely updated past what this patcher knows.\n` +
@@ -214,17 +255,16 @@ async function patchAsar(asarPath) {
             `Open an issue with your Claude version and we'll refresh the regex.`
         );
     }
-    log(`  matched: ${dim(m[0].length > 72 ? m[0].slice(0, 69) + '...' : m[0])}`);
-    const patched = src.replace(re, `const $1="${GATE_FLAG_ID}",$2=()=>!0;`);
-    if (patched === src) {
-        throw new Error('Regex matched but replacement produced no change (impossible)');
-    }
-    await fsp.writeFile(indexJs, patched);
 
-    log('  repacking asar...');
-    await asar.createPackage(tmp, asarPath);
-    const size = (await fsp.stat(asarPath)).size;
-    ok(`asar patched (${(size / 1024 / 1024).toFixed(1)} MB)`);
+    if (src !== original) {
+        await fsp.writeFile(indexJs, src);
+        log('  repacking asar...');
+        await asar.createPackage(tmp, asarPath);
+        const size = (await fsp.stat(asarPath)).size;
+        ok(`asar patched (${(size / 1024 / 1024).toFixed(1)} MB)`);
+    } else {
+        ok('asar already fully patched (idempotent rerun)');
+    }
 
     await fsp.rm(tmp, { recursive: true, force: true });
 }

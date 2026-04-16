@@ -1,7 +1,8 @@
 # Hardware Buddy ("Nibblet") — Wire Protocol
 
-Reverse-engineered from Claude Desktop **1.2581.0.0**:
-- `app.asar/.vite/build/index.js`  (main process, lines ~10076)
+Reverse-engineered from Claude Desktop **1.2581.0.0**, verified against
+**1.2773.0.0**:
+- `app.asar/.vite/build/index.js`  (main process)
 - `app.asar/.vite/build/mainView.js` (preload/renderer, BLE transport)
 
 This is not an official spec. Everything here is derived from the bundled
